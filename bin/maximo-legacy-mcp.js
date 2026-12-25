@@ -103,6 +103,10 @@ function parseCommandLine() {
     } = parseArgs({
       allowPositionals: true,
       options: {
+        help: {
+          type: 'boolean',
+          short: 'h',
+        },
         settings: {
           type: 'string',
         },
@@ -112,7 +116,9 @@ function parseCommandLine() {
       name = 'serve',
       argument,
       ...extra
-    ] = positionals;
+    ] = values.help ? [
+      'help',
+    ] : positionals;
     let command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
     let isValid = argument === undefined || command?.values?.includes(argument);
     if (command && isValid && !extra.length) {

@@ -138,6 +138,21 @@ for (let engine of ENGINES) {
 }
 
 describe('command line', () => {
+  let helpCommands = [
+    'help',
+    '--help',
+    '-h',
+    'check --help',
+  ];
+  for (let command of helpCommands) {
+    it(`shows the usage for "${command}" without an error`, async () => {
+      let result = await run(command);
+      assert.equal(result.code, 0);
+      assert.match(result.stdout, /^Usage: /);
+      assert.equal(result.stderr, '');
+    });
+  }
+
   it('refuses unknown commands', async () => {
     let result = await run('constructor');
     assert.equal(result.code, 1);

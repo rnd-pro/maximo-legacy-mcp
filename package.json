@@ -1,6 +1,6 @@
 {
   "name": "maximo-legacy-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for IBM Maximo 7.6 and MAS, based on automation scripts.",
   "keywords": [
     "mcp",
