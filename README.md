@@ -26,14 +26,21 @@ You need Maximo 7.6 or Maximo Manage in MAS 8 or 9, an administrator who can add
 
 1. [Install the read script](./docs/installation.md) in Maximo and check the connection.
 2. [Add the MCP server](./src/mcp/README.md) to your agent.
-3. Ask the agent a question about your Maximo data.
-4. If the agent should also change data, [add the write script](./docs/writing.md).
+3. Add the [Maximo skill](./skills/maximo/SKILL.md). It teaches the agent how Maximo data behaves and how to change it safely:
+
+   ```sh
+   npx skills add rnd-pro/maximo-legacy-mcp --skill maximo
+   ```
+
+4. Ask the agent a question about your Maximo data.
+5. If the agent should also change data, [add the write script](./docs/writing.md).
 
 ## Documentation
 
 - [Installation](./docs/installation.md): the read script, access limits, login methods, and the check
 - [Changing data](./docs/writing.md): the write script and its limits
 - [MCP server](./src/mcp/README.md): settings, tools, and security
+- [Agent skill](./skills/maximo/SKILL.md): guidance for agents that work with Maximo
 - [Automation scripts](./autoscript/README.md): requests, responses, and settings
 - [Test bench](./tests/engines/README.md): sample data and tests for development
 
