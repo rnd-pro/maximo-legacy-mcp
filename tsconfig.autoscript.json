@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "lib": [
+      "ES5"
+    ],
+    "module": "ESNext",
+    "moduleDetection": "legacy",
+    "moduleResolution": "Bundler",
+    "types": []
+  },
+  "include": [
+    "autoscript/**/*.js",
+    "autoscript/**/*.d.ts"
+  ]
+}

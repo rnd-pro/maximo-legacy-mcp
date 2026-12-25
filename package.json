@@ -1,0 +1,32 @@
+{
+  "name": "maximo-legacy-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server for IBM Maximo, based on automation scripts.",
+  "type": "module",
+  "bin": {
+    "maximo-legacy-mcp": "./bin/maximo-legacy-mcp.js"
+  },
+  "license": "MIT",
+  "author": "RND-PRO.com",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node bin/maximo-legacy-mcp.js",
+    "types": "tsc --project tsconfig.json && tsc --project tsconfig.autoscript.json",
+    "engines:setup": "node tests/engines/setup.js",
+    "pretest": "npm run engines:setup",
+    "test": "node --test tests/node/*.test.js",
+    "prefake-maximo": "npm run engines:setup",
+    "fake-maximo": "node tests/engines/serve.js"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0"
+  }
+}

@@ -1,0 +1,6 @@
+node_modules/
+.engines/
+*.tgz
+.DS_Store
+*.env
+planning
