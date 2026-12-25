@@ -1,27 +1,39 @@
+import { MaximoConnection } from './connection.js';
 import { MaximoError } from './error.js';
 
 /** @typedef {import('./config.js').MaximoConfig} MaximoConfig */
+/** @typedef {import('./config.js').ScriptAddress} ScriptAddress */
 /** @typedef {import('../../types/read-script.js').ReadQuery} ReadQuery */
 /** @typedef {import('../../types/read-script.js').ReadResult} ReadResult */
 /** @typedef {import('../../types/read-script.js').ObjectDescription} ObjectDescription */
 /** @typedef {import('../../types/read-script.js').ScriptStatus} ScriptStatus */
+/** @typedef {import('../../types/write-script.js').ChangeResult} ChangeResult */
+/** @typedef {import('../../types/write-script.js').CreateRequest} CreateRequest */
+/** @typedef {import('../../types/write-script.js').DeleteRequest} DeleteRequest */
+/** @typedef {import('../../types/write-script.js').UpdateRequest} UpdateRequest */
+/** @typedef {import('../../types/write-script.js').WriteStatus} WriteStatus */
 
 export class MaximoClient {
   /** @type {MaximoConfig} */
   #config;
 
-  /** @type {Map<string, string>} */
-  #cookies = new Map();
+  /** @type {MaximoConnection} */
+  #connection;
 
   /**
    * @param {MaximoConfig} config
    */
   constructor(config) {
     this.#config = config;
+    this.#connection = new MaximoConnection(config);
   }
 
   get url() {
     return this.#config.url;
+  }
+
+  get canWrite() {
+    return this.#config.writeScript !== null;
   }
 
   /**
@@ -29,7 +41,7 @@ export class MaximoClient {
    * @returns {Promise<ReadResult>}
    */
   query(query) {
-    return this.#call({
+    return this.#call(this.#config.readScript, {
       action: 'query',
       ...query,
     });
@@ -40,7 +52,7 @@ export class MaximoClient {
    * @returns {Promise<ObjectDescription>}
    */
   describe(type) {
-    return this.#call({
+    return this.#call(this.#config.readScript, {
       action: 'describe',
       type,
     });
@@ -50,142 +62,97 @@ export class MaximoClient {
    * @returns {Promise<ScriptStatus>}
    */
   status() {
-    return this.#call({
+    return this.#call(this.#config.readScript, {
       action: 'status',
     });
   }
 
   /**
+   * @returns {Promise<WriteStatus>}
+   */
+  writeStatus() {
+    return this.#call(this.#writeScript(), {
+      action: 'status',
+    });
+  }
+
+  /**
+   * @param {CreateRequest} request
+   */
+  create(request) {
+    return this.#change('create', request);
+  }
+
+  /**
+   * @param {UpdateRequest} request
+   */
+  update(request) {
+    return this.#change('update', request);
+  }
+
+  /**
+   * @param {DeleteRequest} request
+   */
+  delete(request) {
+    return this.#change('delete', request);
+  }
+
+  #writeScript() {
+    if (!this.#config.writeScript) {
+      throw new MaximoError('NOT_ALLOWED', 'Changing data is turned off. Set MAXIMO_WRITE_SCRIPT to turn it on.');
+    }
+    return this.#config.writeScript;
+  }
+
+  /**
+   * Never repeats a request, because a change without an answer can still be made.
+   * @param {string} action
+   * @param {CreateRequest | DeleteRequest} request
+   * @returns {Promise<ChangeResult>}
+   */
+  async #change(action, request) {
+    try {
+      return await this.#call(this.#writeScript(), {
+        action,
+        ...request,
+      });
+    } catch (error) {
+      if (error instanceof MaximoError && error.mayHaveRun) {
+        throw new MaximoError('RESULT_UNKNOWN', `${error.message} The change may have been made. Read the records before you try again.`);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * @param {ScriptAddress} script
    * @param {Record<string, unknown>} body
    */
-  async #call(body) {
+  async #call(script, body) {
     let {
-      response,
-      text,
-    } = await this.#send(JSON.stringify(body));
-    this.#rememberCookies(response);
-    this.#checkStatus(response, text);
-    let result = parseObject(text);
-    if (!result?.version) {
-      throw this.#unexpectedContent(response);
+      status,
+      ok,
+      content,
+    } = await this.#connection.send(script.url, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    if (status === 403) {
+      throw new MaximoError('ACCESS_DENIED', `The Maximo user may not run the script ${script.name}.`);
     }
-    if (result.error) {
-      throw new MaximoError(result.error.code, result.error.message);
+    if (status === 404) {
+      throw new MaximoError('SCRIPT_NOT_FOUND', `Maximo has no script ${script.name} at ${this.url}.`);
     }
-    return result;
-  }
-
-  /**
-   * @param {string} body
-   */
-  async #send(body) {
-    let {
-      authHeaders,
-      scriptUrl,
-      timeout,
-    } = this.#config;
-    /** @type {Record<string, string>} */
-    let headers = {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...authHeaders,
-    };
-    if (this.#cookies.size) {
-      headers.Cookie = Array.from(this.#cookies, (cookie) => cookie.join('=')).join('; ');
+    if (!ok) {
+      let details = content?.Error?.message;
+      throw new MaximoError('MAXIMO_ERROR', `Maximo returned status ${status}${details ? `: ${details}` : '.'}`, true);
     }
-    try {
-      let response = await fetch(scriptUrl, {
-        method: 'POST',
-        headers,
-        body,
-        // A redirect leads to a login page, and following it could send the login elsewhere.
-        redirect: 'manual',
-        signal: AbortSignal.timeout(timeout),
-      });
-      return {
-        response,
-        text: await response.text(),
-      };
-    } catch (error) {
-      throw this.#connectionError(error);
+    if (!content?.version) {
+      throw new MaximoError('INVALID_RESPONSE', `${script.name} is not a script of this server, or its version is not supported.`, true);
     }
-  }
-
-  /**
-   * Keeps the Maximo session, so that every call does not open a new one.
-   * @param {Response} response
-   */
-  #rememberCookies(response) {
-    for (let header of response.headers.getSetCookie()) {
-      let pair = header.split(';', 1)[0];
-      let separator = pair.indexOf('=');
-      let name = pair.slice(0, separator).trim();
-      let value = pair.slice(separator + 1).trim();
-      if (value) {
-        this.#cookies.set(name, value);
-      } else {
-        this.#cookies.delete(name);
-      }
+    if (content.error) {
+      throw new MaximoError(content.error.code, content.error.message);
     }
-  }
-
-  /**
-   * @param {Response} response
-   * @param {string} text
-   */
-  #checkStatus(response, text) {
-    if (response.ok) {
-      return;
-    }
-    let isRedirect = response.status >= 300 && response.status < 400;
-    if (isRedirect || response.status === 401) {
-      throw this.#loginError();
-    }
-    if (response.status === 403) {
-      throw new MaximoError('ACCESS_DENIED', `The Maximo user may not run the script ${this.#config.scriptName}.`);
-    }
-    if (response.status === 404) {
-      throw new MaximoError('SCRIPT_NOT_FOUND', `Maximo has no script ${this.#config.scriptName} at ${this.url}.`);
-    }
-    let details = parseObject(text)?.Error?.message;
-    throw new MaximoError('MAXIMO_ERROR', `Maximo returned status ${response.status}${details ? `: ${details}` : '.'}`);
-  }
-
-  /**
-   * @param {Response} response
-   */
-  #unexpectedContent(response) {
-    if (response.headers.get('content-type')?.includes('text/html')) {
-      return this.#loginError();
-    }
-    return new MaximoError('INVALID_RESPONSE', `${this.#config.scriptName} is not the read script of this server, or its version is not supported.`);
-  }
-
-  #loginError() {
-    this.#cookies.clear();
-    return new MaximoError('LOGIN_FAILED', 'Maximo did not accept the login. Check the user, password or API key, and MAXIMO_AUTH.');
-  }
-
-  /**
-   * @param {any} error
-   */
-  #connectionError(error) {
-    if (error.name === 'TimeoutError') {
-      return new MaximoError('TIMEOUT', `Maximo did not answer in ${this.#config.timeout / 1000} seconds. Use a narrower query.`);
-    }
-    // The original message can contain header values, so only the code is safe to show.
-    return new MaximoError('CONNECTION_FAILED', `Cannot connect to ${this.url}: ${error.cause?.code || error.name}.`);
-  }
-}
-
-/**
- * @param {string} text
- */
-function parseObject(text) {
-  try {
-    let value = JSON.parse(text);
-    return typeof value === 'object' ? value : null;
-  } catch {
-    return null;
+    return content;
   }
 }

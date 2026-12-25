@@ -4,9 +4,11 @@ import bench.Database;
 
 public class MboValueInfo {
   private final Database.Column column;
+  private final boolean required;
 
-  MboValueInfo(Database.Column column) {
+  MboValueInfo(Database.Column column, boolean required) {
     this.column = column;
+    this.required = required;
   }
 
   public String getAttributeName() {
@@ -27,5 +29,9 @@ public class MboValueInfo {
 
   public boolean isPersistent() {
     return column.persistent;
+  }
+
+  public boolean isRequired() {
+    return required;
   }
 }

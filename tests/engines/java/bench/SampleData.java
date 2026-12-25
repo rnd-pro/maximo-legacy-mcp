@@ -2,6 +2,8 @@ package bench;
 
 import java.util.Date;
 import java.util.GregorianCalendar;
+import java.util.List;
+import java.util.Set;
 
 class SampleData {
   private static final long DAY = 86400000L;
@@ -66,7 +68,18 @@ class SampleData {
         column("DESCRIPTION", "ALN", "Description"),
         column("LOCATION", "UPPER", "Location"),
         column("STATUS", "UPPER", "Status"));
+    Database.Table workLog = Database.create("WORKLOG", "Work logs", "WORKLOGID",
+        column("WORKLOGID", "BIGINT", "Unique ID"),
+        column("RECORDKEY", "UPPER", "Record"),
+        column("LOGTYPE", "UPPER", "Type"),
+        column("DESCRIPTION", "ALN", "Summary"),
+        column("CREATEDATE", "DATETIME", "Date"));
+    workOrder.autoKey("WONUM");
+    workOrder.required = Set.of("WONUM");
+    asset.keys = List.of("ASSETNUM");
+    workLog.required = Set.of("DESCRIPTION");
     workOrder.relate("ASSET", asset, "ASSETNUM", "ASSETNUM");
+    workOrder.relate("WORKLOG", workLog, "WONUM", "RECORDKEY");
     asset.relate("ALLWO", workOrder, "ASSETNUM", "ASSETNUM");
     asset.insert(1L, "P-101", "Cooling water pump", "BOILER-2", "OPERATING");
     asset.insert(2L, "C-205", "Air compressor", "WORKSHOP", "OPERATING");

@@ -1,15 +1,22 @@
 import { MaximoError } from './error.js';
 
 /**
+ * @typedef {object} ScriptAddress
+ * @property {string} name
+ * @property {string} url
+ */
+
+/**
  * @typedef {object} MaximoConfig
  * @property {string} url Maximo address without credentials.
- * @property {string} scriptName
- * @property {string} scriptUrl
+ * @property {string} apiUrl Address of the REST API for the login method.
+ * @property {ScriptAddress} readScript
+ * @property {ScriptAddress | null} writeScript Null when changing data is turned off.
  * @property {Record<string, string>} authHeaders
  * @property {number} timeout Milliseconds.
  */
 
-const DEFAULT_SCRIPT = 'MCPREAD';
+const DEFAULT_READ_SCRIPT = 'MCPREAD';
 const DEFAULT_TIMEOUT_SECONDS = 60;
 const SCRIPT_NAME = /^[A-Za-z0-9_.-]+$/;
 const HEADER_VALUE = /^[\x21-\x7e]+$/;
@@ -90,6 +97,22 @@ function parseUrl(text) {
 }
 
 /**
+ * @param {string} apiUrl
+ * @param {string} setting
+ * @param {string} name
+ * @returns {ScriptAddress}
+ */
+function locateScript(apiUrl, setting, name) {
+  if (!SCRIPT_NAME.test(name)) {
+    throw invalid(`${setting} must be the name of an automation script.`);
+  }
+  return {
+    name,
+    url: `${apiUrl}/script/${name}?lean=1`,
+  };
+}
+
+/**
  * @param {NodeJS.ProcessEnv} env
  * @returns {MaximoConfig}
  */
@@ -100,18 +123,16 @@ export function readConfig(env) {
     throw invalid(`MAXIMO_AUTH must be one of: ${Object.keys(AUTH_METHODS).join(', ')}.`);
   }
   let auth = AUTH_METHODS[method];
-  let scriptName = env.MAXIMO_READ_SCRIPT || DEFAULT_SCRIPT;
-  if (!SCRIPT_NAME.test(scriptName)) {
-    throw invalid('MAXIMO_READ_SCRIPT must be the name of an automation script.');
-  }
+  let apiUrl = `${url}/${auth.route}`;
   let timeoutSeconds = Number(env.MAXIMO_TIMEOUT || DEFAULT_TIMEOUT_SECONDS);
   if (!(timeoutSeconds > 0)) {
     throw invalid('MAXIMO_TIMEOUT must be a number of seconds.');
   }
   return {
     url,
-    scriptName,
-    scriptUrl: `${url}/${auth.route}/script/${scriptName}?lean=1`,
+    apiUrl,
+    readScript: locateScript(apiUrl, 'MAXIMO_READ_SCRIPT', env.MAXIMO_READ_SCRIPT || DEFAULT_READ_SCRIPT),
+    writeScript: env.MAXIMO_WRITE_SCRIPT ? locateScript(apiUrl, 'MAXIMO_WRITE_SCRIPT', env.MAXIMO_WRITE_SCRIPT) : null,
     authHeaders: auth.headers(env),
     timeout: timeoutSeconds * 1000,
   };

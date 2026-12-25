@@ -17,6 +17,11 @@ import { readScriptVersion } from './script-source.js';
 /** @typedef {Outcome & { name: string }} CheckResult */
 
 const PAGE_SIZE = 2;
+const WRITE_ACTIONS = [
+  'create',
+  'update',
+  'delete',
+];
 
 /**
  * Only system objects that every Maximo has, so that the report contains no business data.
@@ -85,11 +90,32 @@ function describeConnection(status) {
 }
 
 /**
+ * @param {string} version
+ */
+async function expectCurrentVersion(version) {
+  let expected = await readScriptVersion();
+  expect(version === expected, `Maximo has version ${version}, and this package has ${expected}. Install the current script.`);
+}
+
+/**
+ * Asks only for the status, because every other action of this script changes data.
+ * @param {MaximoClient} client
+ */
+async function checkWriteScript(client) {
+  let status = await client.writeStatus();
+  await expectCurrentVersion(status.version);
+  let access = Object.entries(status.writeAccess);
+  let wrong = access.filter(([, actions]) => !Array.isArray(actions) || actions.some((action) => !WRITE_ACTIONS.includes(action)));
+  expect(!wrong.length, `Correct WRITE_ACCESS for ${wrong.map(([name]) => name).join(', ')}. Use lists of ${WRITE_ACTIONS.join(', ')}.`);
+  let summary = access.map(([name, actions]) => `${name} (${actions.join(', ')})`).join(', ');
+  return ok(`version ${status.version}; up to ${status.maxChanges} records per request; allowed changes: ${summary || 'none, because WRITE_ACCESS is empty'}`);
+}
+
+/**
  * @param {ScriptStatus} status
  */
-async function checkVersion(status) {
-  let expected = await readScriptVersion();
-  expect(status.version === expected, `Maximo has version ${status.version}, and this package has ${expected}. Install the current script.`);
+async function checkReadScript(status) {
+  await expectCurrentVersion(status.version);
   return ok(`version ${status.version}; up to ${status.maxSize} records per query; SQL text in "$WHERE" is ${status.allowRawWhere ? 'allowed' : 'refused'}`);
 }
 
@@ -297,7 +323,7 @@ async function runCheck(name, check) {
 /**
  * Stops if the calls do not reach the current read script. Another script could react to queries in its own way.
  * @param {MaximoClient} client
- * @param {string} scriptName
+ * @param {string} scriptName Name of the read script.
  */
 export async function* runChecks(client, scriptName) {
   /** @type {ScriptStatus | undefined} */
@@ -310,7 +336,7 @@ export async function* runChecks(client, scriptName) {
     return;
   }
   let current = status;
-  let version = await runCheck('Script', () => checkVersion(current));
+  let version = await runCheck('Read script', () => checkReadScript(current));
   yield version;
   if (version.result === 'failed') {
     return;
@@ -326,5 +352,8 @@ export async function* runChecks(client, scriptName) {
       }
       return check.run(client, scriptName);
     });
+  }
+  if (client.canWrite) {
+    yield await runCheck('Write script', () => checkWriteScript(client));
   }
 }

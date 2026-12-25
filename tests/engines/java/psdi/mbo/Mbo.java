@@ -40,6 +40,21 @@ public class Mbo {
     return related.get(key);
   }
 
+  public void delete() {
+    toBeDeleted = true;
+  }
+
+  void validate() throws MXException {
+    if (toBeDeleted || !(toBeAdded || modified)) {
+      return;
+    }
+    for (String name : set.table.required) {
+      if (values.get(name) == null) {
+        throw new MXException("system", "null");
+      }
+    }
+  }
+
   public boolean isNull(String attribute) throws MXException {
     return value(attribute) == null;
   }

@@ -121,17 +121,11 @@ function readRelated(mboSet, selection) {
 }
 
 /**
- * @param {string} type
- */
-function openSet(type) {
-  return Packages.psdi.server.MXServer.getMXServer().getMboSet(type, request.getUserInfo());
-}
-
-/**
  * @param {any} query
  */
 function runQuery(query) {
   checkType(query);
+  checkObject(query.type);
   if (!isObject(query.schema)) {
     refuse('INVALID_QUERY', '"schema" must be an object with the attributes to read.');
   }

@@ -37,7 +37,7 @@ export interface ReadRecord {
   [name: string]: string | number | boolean | null | ReadRecord[];
 }
 
-interface ScriptResponse {
+export interface ScriptResponse {
   version: string;
   /** Milliseconds. */
   responseTime: number;
@@ -59,6 +59,8 @@ export interface AttributeDescription {
   maxType: string;
   /** Whether the attribute works in "$WHERE" and "$ORDER". */
   searchable: boolean;
+  /** Whether a new record needs a value. */
+  required: boolean;
 }
 
 export interface RelationshipDescription {
@@ -74,13 +76,15 @@ export interface ObjectDescription extends ScriptResponse {
   relationships: RelationshipDescription[];
 }
 
-export interface ScriptStatus extends ScriptResponse {
+export interface ServerStatus extends ScriptResponse {
   maximoVersion: string[];
   engine: 'Rhino' | 'Nashorn';
   javaVersion: string;
   timeZone: string;
   user: string;
-  canWrite: boolean;
+}
+
+export interface ScriptStatus extends ServerStatus {
   /** Empty when all objects can be read. */
   allowedObjects: string[];
   allowRawWhere: boolean;

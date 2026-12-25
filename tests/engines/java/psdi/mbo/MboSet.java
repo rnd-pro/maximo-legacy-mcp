@@ -57,11 +57,19 @@ public class MboSet {
   }
 
   public Mbo add() throws MXException {
-    Mbo mbo = new Mbo(this, table.emptyRow(), true);
+    return add(0);
+  }
+
+  public Mbo addAtEnd() throws MXException {
+    return add(load().size());
+  }
+
+  private Mbo add(int position) throws MXException {
+    Mbo mbo = new Mbo(this, table.newRow(), true);
     if (linkColumn != null) {
       mbo.values.put(linkColumn, linkValue);
     }
-    load().add(0, mbo);
+    load().add(position, mbo);
     return mbo;
   }
 
@@ -72,6 +80,7 @@ public class MboSet {
   }
 
   public void save() throws MXException {
+    validate();
     int[] changes = new int[3];
     saveChanges(changes);
     Journal.add("save", table.name, "inserted=" + changes[0] + " updated=" + changes[1] + " deleted=" + changes[2]);
@@ -90,6 +99,19 @@ public class MboSet {
       }
     }
     return mbos;
+  }
+
+  /** Maximo validates everything before it writes, and rolls back if a write fails. */
+  private void validate() throws MXException {
+    if (mbos == null) {
+      return;
+    }
+    for (Mbo mbo : mbos) {
+      mbo.validate();
+      for (MboSet related : mbo.related.values()) {
+        related.validate();
+      }
+    }
   }
 
   private void saveChanges(int[] changes) throws MXException {

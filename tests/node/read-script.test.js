@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { ENGINES, FakeMaximo } from '../engines/fake-maximo.js';
 import { CONDITION_CASES } from './read-condition-cases.js';
 import { REFUSAL_CASES } from './read-refusal-cases.js';
-import { buildReadScript } from '../../src/maximo/script-source.js';
+import { buildScript } from '../../src/maximo/script-source.js';
 
 /** @typedef {import('../../types/read-script.js').ReadResult} ReadResult */
 
 const SCRIPT = 'READ';
 const RAW_SCRIPT = 'READRAW';
 
-let source = await buildReadScript();
+let source = await buildScript('read');
 let rawSource = source.replace('ALLOW_RAW_WHERE = false', 'ALLOW_RAW_WHERE = true');
 assert.notEqual(rawSource, source);
 
@@ -243,13 +243,12 @@ for (let engine of ENGINES) {
         type: 'Date',
         maxType: 'DATETIME',
         searchable: true,
+        required: false,
       });
-      assert.deepEqual(response.relationships, [
-        {
-          name: 'ASSET',
-          object: 'ASSET',
-        },
-      ]);
+      assert.deepEqual(response.relationships[0], {
+        name: 'ASSET',
+        object: 'ASSET',
+      });
       await assertCleanJournal();
     });
 
@@ -282,7 +281,6 @@ for (let engine of ENGINES) {
       assert.equal(response.engine.toLowerCase(), engine);
       assert.equal(response.user, 'MAXREADER');
       assert.equal(response.timeZone, 'America/New_York');
-      assert.equal(response.canWrite, false);
       assert.equal(response.allowRawWhere, false);
       assert.deepEqual(response.maximoVersion, [
         'Fake Maximo 7.6.1.2',

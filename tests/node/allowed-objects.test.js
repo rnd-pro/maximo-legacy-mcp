@@ -1,9 +1,9 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENGINES, FakeMaximo } from '../engines/fake-maximo.js';
-import { buildReadScript } from '../../src/maximo/script-source.js';
+import { buildScript } from '../../src/maximo/script-source.js';
 
-let source = await buildReadScript();
+let source = await buildScript('read');
 
 /**
  * @param {string} name

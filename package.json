@@ -2,10 +2,21 @@
   "name": "maximo-legacy-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for IBM Maximo, based on automation scripts.",
+  "description": "MCP server for IBM Maximo 7.6 and MAS, based on automation scripts.",
   "type": "module",
   "bin": {
     "maximo-legacy-mcp": "./bin/maximo-legacy-mcp.js"
+  },
+  "files": [
+    "autoscript/",
+    "bin/",
+    "docs/",
+    "src/",
+    "types/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rnd-pro/maximo-legacy-mcp.git"
   },
   "license": "MIT",
   "author": "RND-PRO.com",

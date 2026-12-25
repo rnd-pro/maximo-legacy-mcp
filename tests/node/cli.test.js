@@ -8,7 +8,7 @@ const COMMAND = fileURLToPath(new URL('../../bin/maximo-legacy-mcp.js', import.m
 const PASSWORD = 'secret-password';
 
 /**
- * @param {string} command
+ * @param {string} command Words separated by spaces.
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {Promise<{ code: number, stdout: string, stderr: string }>}
  */
@@ -16,7 +16,7 @@ function run(command, env = {}) {
   return new Promise((resolve) => {
     let child = execFile(process.execPath, [
       COMMAND,
-      command,
+      ...command.split(' '),
     ], {
       env,
     }, (_, stdout, stderr) => resolve({
@@ -30,6 +30,9 @@ function run(command, env = {}) {
 let {
   stdout: source,
 } = await run('script');
+let {
+  stdout: writeSource,
+} = await run('script write');
 
 for (let engine of ENGINES) {
   describe(`check command in ${engine}`, () => {
@@ -46,13 +49,15 @@ for (let engine of ENGINES) {
 
     /**
      * @param {string} script
+     * @param {NodeJS.ProcessEnv} [env]
      */
-    async function check(script) {
+    async function check(script, env = {}) {
       await maximo.installScript('MCPREAD', script);
       let result = await run('check', {
         MAXIMO_URL: `${maximo.url}/maximo`,
         MAXIMO_USER: 'reader',
         MAXIMO_PASSWORD: PASSWORD,
+        ...env,
       });
       assert.equal(result.stderr, '');
       assert.ok(!result.stdout.includes(PASSWORD), 'the report contains the password');
@@ -65,6 +70,27 @@ for (let engine of ENGINES) {
       assert.equal(result.code, 0);
       assert.equal((await maximo.journal('set')).length, 0);
       assert.equal((await maximo.journal('save')).length, 0);
+    });
+
+    it('signs in with an API key, as MAS needs', async () => {
+      await maximo.installScript('MCPREAD', source);
+      let result = await run('check', {
+        MAXIMO_URL: maximo.url,
+        MAXIMO_API_KEY: PASSWORD,
+      });
+      assert.equal(result.code, 0, result.stdout);
+      assert.ok(!result.stdout.includes(PASSWORD));
+    });
+
+    it('checks the write script without changing data', async () => {
+      let env = {
+        MAXIMO_WRITE_SCRIPT: 'MCPWRITE',
+      };
+      await maximo.installScript('MCPWRITE', writeSource.replace('WRITE_ACCESS = {}', 'WRITE_ACCESS = {ITEM: [\'update\']}'));
+      assert.match((await check(source, env)).stdout, /^OK +Write script: .+ITEM \(update\)$/m);
+      assert.equal((await maximo.journal('save')).length, 0);
+      await maximo.installScript('MCPWRITE', writeSource.replace('WRITE_ACCESS = {}', 'WRITE_ACCESS = {ITEM: \'update\'}'));
+      assert.match((await check(source, env)).stdout, /^FAILED +Write script: Correct WRITE_ACCESS for ITEM/m);
     });
 
     it('stops after one call when another script answers', async () => {
@@ -82,7 +108,7 @@ for (let engine of ENGINES) {
         name: 'an outdated script',
         from: 'var VERSION = \'',
         to: 'var VERSION = \'0.',
-        check: 'Script',
+        check: 'Read script',
       },
       {
         name: 'a wrong time conversion',

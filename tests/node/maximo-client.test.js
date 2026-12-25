@@ -215,6 +215,89 @@ describe('Maximo client', () => {
     await assert.rejects(new MaximoClient(config).status(), failure('CONNECTION_FAILED'));
   });
 
+  describe('changes', () => {
+    const REQUEST = {
+      type: 'item',
+      where: {
+        itemnum: 'ITEM-1',
+      },
+      expectedCount: 1,
+    };
+    const WRITE_ENV = {
+      ...LOGIN,
+      MAXIMO_WRITE_SCRIPT: 'MCPWRITE',
+      MAXIMO_TIMEOUT: '0.3',
+    };
+
+    /** @type {{ name: string, code: string, handler: (request: IncomingMessage, response: ServerResponse) => void }[]} */
+    let outcomes = [
+      {
+        name: 'no answer',
+        code: 'RESULT_UNKNOWN',
+        handler: () => {},
+      },
+      {
+        name: 'a connection cut after sending',
+        code: 'RESULT_UNKNOWN',
+        handler: (request) => request.socket.destroy(),
+      },
+      {
+        name: 'a gateway timeout',
+        code: 'RESULT_UNKNOWN',
+        handler: (_, response) => response.writeHead(504).end(),
+      },
+      {
+        name: 'an unreadable answer',
+        code: 'RESULT_UNKNOWN',
+        handler: (_, response) => response.end('{"records":'),
+      },
+      {
+        name: 'a refusal by the script',
+        code: 'COUNT_MISMATCH',
+        handler: (_, response) => response.end('{"version":"1.0.0","error":{"code":"COUNT_MISMATCH","message":"No."}}'),
+      },
+      {
+        name: 'a missing script',
+        code: 'SCRIPT_NOT_FOUND',
+        handler: (_, response) => response.writeHead(404).end(),
+      },
+    ];
+    for (let outcome of outcomes) {
+      it(`reports ${outcome.name} as ${outcome.code}, without a second request`, async (t) => {
+        let {
+          client,
+          requests,
+        } = await connect(t, outcome.handler, WRITE_ENV);
+        await assert.rejects(client.delete(REQUEST), failure(outcome.code));
+        assert.deepEqual(requests.map((request) => request.url), [
+          '/maximo/oslc/script/MCPWRITE?lean=1',
+        ]);
+      });
+    }
+
+    it('knows that nothing was sent to a closed port', async (t) => {
+      let server = createServer().listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      let address = /** @type {import('node:net').AddressInfo} */ (server.address());
+      server.close();
+      await once(server, 'close');
+      let client = new MaximoClient(readConfig({
+        MAXIMO_URL: `http://127.0.0.1:${address.port}/maximo`,
+        ...WRITE_ENV,
+      }));
+      await assert.rejects(client.delete(REQUEST), failure('CONNECTION_FAILED'));
+    });
+
+    it('are refused without a write script', async (t) => {
+      let {
+        client,
+        requests,
+      } = await connect(t, (_, response) => response.end(STATUS));
+      await assert.rejects(client.delete(REQUEST), failure('NOT_ALLOWED'));
+      assert.equal(requests.length, 0);
+    });
+  });
+
   it('refuses unsafe settings without showing them', () => {
     let settings = [
       {

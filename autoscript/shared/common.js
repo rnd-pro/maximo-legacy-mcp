@@ -1,3 +1,5 @@
+/** Larger integers lose digits in JavaScript. */
+var MAX_INTEGER = 9007199254740991;
 var NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 /**
@@ -31,7 +33,7 @@ function isObject(value) {
  * @param {any} value
  */
 function isInteger(value) {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value;
+  return typeof value === 'number' && Math.abs(value) <= MAX_INTEGER && Math.floor(value) === value;
 }
 
 /**
@@ -44,21 +46,24 @@ function checkName(name) {
 }
 
 /**
+ * @template T
+ * @param {T} valid
  * @param {string} name
+ * @param {string} expected
+ * @returns {NonNullable<T>}
  */
-function isAllowedObject(name) {
-  return !ALLOWED_OBJECTS.length || ALLOWED_OBJECTS.some(function (allowed) {
-    return allowed.toUpperCase() === name.toUpperCase();
-  });
+function requireValue(valid, name, expected) {
+  if (!valid) {
+    return refuse('INVALID_QUERY', '"' + name + '" needs ' + expected + '.');
+  }
+  return valid;
 }
 
 /**
- * @param {string} name
+ * @param {string} type
  */
-function checkObject(name) {
-  if (!isAllowedObject(name)) {
-    refuse('NOT_ALLOWED', 'Object "' + name.toUpperCase() + '" cannot be read. Allowed objects: ' + ALLOWED_OBJECTS.join(', ') + '.');
-  }
+function openSet(type) {
+  return Packages.psdi.server.MXServer.getMXServer().getMboSet(type, request.getUserInfo());
 }
 
 /**

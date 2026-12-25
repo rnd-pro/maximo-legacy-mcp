@@ -12,3 +12,4 @@ var MAX_RELATED = 100;
 var MAX_RECORDS = 5000;
 var MAX_DEPTH = 3;
 var MAX_LIST = 500;
+// End of settings.

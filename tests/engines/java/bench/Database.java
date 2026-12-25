@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import psdi.util.MXException;
 
@@ -96,6 +97,9 @@ public class Database {
     public final Map<String, Column> columns = new LinkedHashMap<>();
     public final List<Map<String, Object>> rows = new ArrayList<>();
     public final Map<String, Relationship> relationships = new LinkedHashMap<>();
+    public List<String> keys = List.of();
+    public Set<String> required = Set.of();
+    private String autoKey;
 
     Table(String name, String description, String uniqueId, Column... columns) {
       this.name = name;
@@ -117,6 +121,27 @@ public class Database {
 
     void relate(String relationship, Table child, String parentColumn, String childColumn) {
       relationships.put(relationship, new Relationship(child, parentColumn, childColumn));
+    }
+
+    /** Fills the unique ID, and the next number where Maximo uses automatic keys. */
+    public Map<String, Object> newRow() {
+      Map<String, Object> row = emptyRow();
+      if (uniqueId != null) {
+        row.put(uniqueId, nextNumber(uniqueId));
+      }
+      if (autoKey != null) {
+        row.put(autoKey, String.valueOf(nextNumber(autoKey)));
+      }
+      return row;
+    }
+
+    void autoKey(String column) {
+      autoKey = column;
+      keys = List.of(column);
+    }
+
+    private long nextNumber(String column) {
+      return rows.stream().mapToLong((row) -> Long.parseLong(row.get(column).toString())).max().orElse(0) + 1;
     }
 
     public Relationship relationship(String relationship) throws MXException {

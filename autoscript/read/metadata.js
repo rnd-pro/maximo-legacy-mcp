@@ -1,5 +1,5 @@
 /** @type {Record<string, string>} */
-var FIELD_TYPE_BY_BINDER = {
+var FIELD_TYPES = {
   text: 'String',
   integer: 'Long',
   decimal: 'Double',
@@ -12,18 +12,10 @@ var FIELD_TYPE_BY_BINDER = {
  * @param {string} maxType
  */
 function findFieldType(maxType) {
-  if (has(BINDER_BY_TYPE, maxType)) {
-    return FIELD_TYPE_BY_BINDER[BINDER_BY_TYPE[maxType]];
+  if (has(SEARCH_KINDS, maxType)) {
+    return FIELD_TYPES[SEARCH_KINDS[maxType]];
   }
   return has(DATE_FORMATS, maxType) ? 'Date' : 'String';
-}
-
-/**
- * Java strings can be null, and Rhino returns them as objects.
- * @param {any} text
- */
-function toText(text) {
-  return text === null ? '' : String(text);
 }
 
 /**
@@ -41,7 +33,8 @@ function listAttributes(info) {
         title: toText(attribute.getTitle()),
         type: findFieldType(maxType),
         maxType: maxType,
-        searchable: canSearch(attribute)
+        searchable: canSearch(attribute),
+        required: attribute.isRequired() ? true : false
       });
     }
   }
@@ -72,6 +65,7 @@ function listRelationships(info) {
  */
 function runDescribe(query) {
   checkType(query);
+  checkObject(query.type);
   var mboSet = openSet(query.type);
   try {
     var info = mboSet.getMboSetInfo();
@@ -87,21 +81,10 @@ function runDescribe(query) {
 }
 
 function runStatus() {
-  var versions = Packages.psdi.server.MXServer.getMXServer().getMXServerVersion();
-  var maximoVersion = [];
-  for (var index = 0; index < versions.length; index++) {
-    maximoVersion.push(toText(versions[index]));
-  }
-  return {
-    maximoVersion: maximoVersion,
-    engine: typeof Java === 'undefined' ? 'Rhino' : 'Nashorn',
-    javaVersion: toText(Packages.java.lang.System.getProperty('java.version')),
-    timeZone: toText(Packages.java.util.TimeZone.getDefault().getID()),
-    user: toText(request.getUserInfo().getUserName()),
-    canWrite: false,
-    allowedObjects: ALLOWED_OBJECTS,
-    allowRawWhere: ALLOW_RAW_WHERE,
-    defaultSize: DEFAULT_SIZE,
-    maxSize: MAX_SIZE
-  };
+  var status = describeServer();
+  status.allowedObjects = ALLOWED_OBJECTS;
+  status.allowRawWhere = ALLOW_RAW_WHERE;
+  status.defaultSize = DEFAULT_SIZE;
+  status.maxSize = MAX_SIZE;
+  return status;
 }

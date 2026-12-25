@@ -1,4 +1,5 @@
 var LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var LOCAL_TIME = /^(\d{2}):(\d{2}):(\d{2})$/;
 var TIMESTAMP = /^((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}))(?:\.(\d{1,3}))?(?:Z|([+-])(\d{2}):(\d{2}))$/;
 
 /** @type {Record<string, (date: Date) => string>} */
@@ -50,6 +51,19 @@ function parseTimestamp(value) {
   }
   var offset = parts[9] ? Number(parts[9] + '1') * (Number(parts[10]) * 60 + Number(parts[11])) : 0;
   return new Date(date.getTime() - offset * 60000);
+}
+
+/**
+ * A time of day without a date, in the server time zone.
+ * @param {any} value
+ */
+function parseTime(value) {
+  var parts = typeof value === 'string' && LOCAL_TIME.exec(value);
+  if (!parts) {
+    return null;
+  }
+  var date = new Date(1970, 0, 1, Number(parts[1]), Number(parts[2]), Number(parts[3]));
+  return DATE_FORMATS.TIME(date) === value ? date : null;
 }
 
 /**

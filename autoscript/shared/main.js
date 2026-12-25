@@ -1,32 +1,5 @@
 var VERSION = '1.0.0';
 
-/** @type {Record<string, { keys: string[], run: (query: any) => any }>} */
-var ACTIONS = {
-  query: {
-    keys: [
-      'action',
-      'type',
-      'schema',
-      'from',
-      'size'
-    ],
-    run: runQuery
-  },
-  describe: {
-    keys: [
-      'action',
-      'type'
-    ],
-    run: runDescribe
-  },
-  status: {
-    keys: [
-      'action'
-    ],
-    run: runStatus
-  }
-};
-
 function parseRequest() {
   var query;
   try {
@@ -42,7 +15,7 @@ function parseRequest() {
 
 function run() {
   var query = parseRequest();
-  var name = has(query, 'action') ? query.action : 'query';
+  var name = has(query, 'action') ? query.action : DEFAULT_ACTION;
   if (typeof name !== 'string' || !has(ACTIONS, name)) {
     refuse('INVALID_QUERY', '"action" must be one of: ' + Object.keys(ACTIONS).join(', ') + '.');
   }

@@ -13,6 +13,7 @@ import java.util.Map;
 
 public class FakeMaximo {
   private static final String SCRIPT_PATH = "/maximo/oslc/script/";
+  private static final String API_KEY_SCRIPT_PATH = "/maximo/api/script/";
   private static final String INSTALL_PATH = "/bench/scripts/";
   private final Map<String, Engine.Script> scripts = new HashMap<>();
   private final Engine engine;
@@ -26,6 +27,7 @@ public class FakeMaximo {
     SampleData.load();
     HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), Integer.parseInt(arguments[1])), 0);
     server.createContext(SCRIPT_PATH, maximo::runScript);
+    server.createContext(API_KEY_SCRIPT_PATH, maximo::runScript);
     server.createContext(INSTALL_PATH, maximo::installScript);
     server.createContext("/bench/journal", (exchange) -> reply(exchange, 200, Journal.text()));
     server.createContext("/bench/reset", FakeMaximo::reset);
@@ -38,7 +40,12 @@ public class FakeMaximo {
   }
 
   private void runScript(HttpExchange exchange) throws IOException {
-    Engine.Script script = scripts.get(name(exchange, SCRIPT_PATH));
+    boolean isApiKeyPath = exchange.getHttpContext().getPath().equals(API_KEY_SCRIPT_PATH);
+    if (isApiKeyPath && !exchange.getRequestHeaders().containsKey("apikey")) {
+      reply(exchange, 401, "");
+      return;
+    }
+    Engine.Script script = scripts.get(name(exchange, exchange.getHttpContext().getPath()));
     if (script == null) {
       reply(exchange, 404, "Script is not installed");
       return;

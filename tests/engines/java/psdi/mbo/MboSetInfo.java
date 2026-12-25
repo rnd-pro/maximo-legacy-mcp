@@ -22,18 +22,26 @@ public class MboSetInfo {
     return table.uniqueId;
   }
 
+  public String[] getKeyAttributes() {
+    return table.keys.toArray(new String[0]);
+  }
+
   public MboValueInfo getMboValueInfo(String attribute) {
     Database.Column column = table.columns.get(attribute.toUpperCase());
-    return column == null ? null : new MboValueInfo(column);
+    return column == null ? null : toInfo(column);
   }
 
   public Iterator<MboValueInfo> getAttributes() {
-    return table.columns.values().stream().map(MboValueInfo::new).iterator();
+    return table.columns.values().stream().map(this::toInfo).iterator();
   }
 
   public Iterator<RelationInfo> getRelationsInfo() {
     return table.relationships.entrySet().stream()
         .map((entry) -> new RelationInfo(entry.getKey(), entry.getValue().child.name))
         .iterator();
+  }
+
+  private MboValueInfo toInfo(Database.Column column) {
+    return new MboValueInfo(column, table.required.contains(column.name));
   }
 }
