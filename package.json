@@ -1,8 +1,15 @@
 {
   "name": "maximo-legacy-mcp",
   "version": "0.1.0",
-  "private": true,
   "description": "MCP server for IBM Maximo 7.6 and MAS, based on automation scripts.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "maximo",
+    "ibm-maximo",
+    "eam"
+  ],
+  "homepage": "https://rnd-pro.com/maximo-mcp/",
   "type": "module",
   "bin": {
     "maximo-legacy-mcp": "./bin/maximo-legacy-mcp.js"
